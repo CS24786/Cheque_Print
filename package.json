@@ -1,0 +1,74 @@
+{
+  "name": "cheque-printing-system",
+  "version": "1.0.0",
+  "description": "Professional Cheque Printing & Management System for Wholesale Distribution",
+  "main": "electron/main.cjs",
+  "author": "Antigravity Engineering",
+  "type": "module",
+  "scripts": {
+    "dev": "node node_modules/vite/bin/vite.js",
+    "build": "node node_modules/vite/bin/vite.js build",
+    "preview": "node node_modules/vite/bin/vite.js preview",
+    "start": "node node_modules/electron/cli.js electron/main.cjs",
+    "electron": "node node_modules/electron/cli.js electron/main.cjs",
+    "build:exe": "node node_modules/vite/bin/vite.js build && node node_modules/electron-builder/out/cli/cli.js",
+    "dist": "node node_modules/vite/bin/vite.js build && node node_modules/electron-builder/out/cli/cli.js --win nsis"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.8.1",
+    "clsx": "^2.1.1",
+    "drizzle-orm": "^0.39.1",
+    "lucide-react": "^0.475.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-hook-form": "^7.54.2",
+    "react-router-dom": "^6.28.2",
+    "recharts": "^3.11.2",
+    "sonner": "^2.0.1",
+    "tailwind-merge": "^2.6.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@electron/rebuild": "^3.7.1",
+    "@tailwindcss/vite": "^4.0.6",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "cross-env": "^7.0.3",
+    "electron": "^34.3.0",
+    "electron-builder": "^25.1.8",
+    "tailwindcss": "^4.0.6",
+    "vite": "^6.1.0",
+    "wait-on": "^8.0.2"
+  },
+  "build": {
+    "appId": "com.chequeprint.system",
+    "productName": "Cheque Printing & Management System",
+    "npmRebuild": false,
+    "directories": {
+      "output": "dist-installer"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "public/**/*",
+      "node_modules/better-sqlite3/**/*"
+    ],
+    "asarUnpack": [
+      "**/node_modules/better-sqlite3/**"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Cheque Printing System"
+    }
+  }
+}

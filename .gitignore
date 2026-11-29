@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+
+# Production Build Outputs
+dist/
+release/
+dist-installer/
+
+# Database files & SQLite logs
+data/backups/
+data/database/*.db
+data/database/*.db-wal
+data/database/*.db-shm
+
+# Environment & Logs
+*.log
+.env
+.DS_Store
+Thumbs.db
+.git/*.lock
