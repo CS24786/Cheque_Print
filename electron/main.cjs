@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog } = require('electron');
+const { app, BrowserWindow, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { initDatabase, closeDatabase } = require('./db/database.cjs');
@@ -14,6 +14,7 @@ if (!gotTheLock) {
 
 let mainWindow = null;
 let isQuitting = false;
+let ipcRegistered = false;
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -23,6 +24,7 @@ function createWindow() {
     minHeight: 700,
     title: 'Cheque Printing & Management System',
     backgroundColor: '#0f2342',
+    autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       nodeIntegration: false,
@@ -33,11 +35,29 @@ function createWindow() {
     show: false
   });
 
-  // Load URL
+  // Register IPC handlers before loading UI so initial mount invokes never fail
+  if (!ipcRegistered) {
+    registerIpcHandlers(mainWindow);
+    ipcRegistered = true;
+  }
+
+  // Open external https links in system default browser
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url && (url.startsWith('https://') || url.startsWith('http://'))) {
+      shell.openExternal(url);
+    }
+    return { action: 'deny' };
+  });
+
+  mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL) => {
+    console.error('[App] Failed to load window:', errorCode, errorDescription, validatedURL);
+  });
+
+  // Load URL (always load local built files when packaged)
   const devServerUrl = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173';
   const distIndexPath = path.join(__dirname, '../dist/index.html');
 
-  if (process.env.NODE_ENV === 'development' || !fs.existsSync(distIndexPath)) {
+  if (!app.isPackaged && (process.env.NODE_ENV === 'development' || !fs.existsSync(distIndexPath))) {
     mainWindow.loadURL(devServerUrl);
   } else {
     mainWindow.loadFile(distIndexPath);
@@ -83,14 +103,20 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  // 1. Initialize SQLite Database
-  initDatabase();
+  try {
+    // 1. Initialize SQLite Database
+    initDatabase();
 
-  // 2. Create Window
-  createWindow();
-
-  // 3. Register IPC Handlers
-  registerIpcHandlers(mainWindow);
+    // 2. Create Window & Register IPC Handlers
+    createWindow();
+  } catch (err) {
+    console.error('[App] Fatal startup error:', err);
+    dialog.showErrorBox(
+      'Application Startup Error',
+      `Failed to initialize local SQLite database or window:\n\n${err.message}`
+    );
+    app.quit();
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { Toaster } from 'sonner';
 
@@ -79,11 +79,11 @@ function AppRoutes() {
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <HashRouter>
       <AuthProvider>
         <AppRoutes />
         <Toaster position="top-right" richColors closeButton expand={false} />
       </AuthProvider>
-    </BrowserRouter>
+    </HashRouter>
   );
 }

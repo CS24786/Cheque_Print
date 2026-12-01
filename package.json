@@ -1,6 +1,6 @@
 {
   "name": "cheque-printing-system",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Professional Cheque Printing & Management System for Wholesale Distribution",
   "main": "electron/main.cjs",
   "author": "Antigravity Engineering",

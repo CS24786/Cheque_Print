@@ -224,7 +224,7 @@ function registerIpcHandlers(mainWindow) {
   // --- App Info & Window Controls ---
   ipcMain.handle('app:getInfo', () => ({
     name: 'Cheque Printing & Management System',
-    version: '1.0.0',
+    version: '1.1.0',
     platform: process.platform
   }));
 
