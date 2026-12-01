@@ -87,7 +87,7 @@ function seedInitialSettings(db) {
       { key: 'silent_print', value: 'false' },
       { key: 'business_name', value: 'Al-Madina Traders Wholesale Distribution' },
       { key: 'github_repo', value: 'CS24786/Cheque_Print' },
-      { key: 'app_version', value: '1.1.0' }
+      { key: 'app_version', value: '1.2.0' }
     ];
 
     const insertSettingsTx = db.transaction(() => {

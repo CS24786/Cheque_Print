@@ -30,7 +30,7 @@ function checkGithubRelease(repo = 'CS24786/Cheque_Print') {
       hostname: 'api.github.com',
       path: `/repos/${targetRepo}/releases/latest`,
       headers: {
-        'User-Agent': 'Cheque-Print-Desktop-App/1.1.0'
+        'User-Agent': 'Cheque-Print-Desktop-App/1.2.0'
       },
       timeout: 5000
     };
@@ -42,11 +42,11 @@ function checkGithubRelease(repo = 'CS24786/Cheque_Print') {
         try {
           if (res.statusCode === 200) {
             const release = JSON.parse(rawData);
-            const isNewer = release.tag_name && !release.tag_name.includes('1.1.0');
+            const isNewer = release.tag_name && !release.tag_name.includes('1.2.0');
             resolve({
               hasUpdate: isNewer,
-              currentVersion: '1.1.0',
-              latestVersion: release.tag_name || '1.1.0',
+              currentVersion: '1.2.0',
+              latestVersion: release.tag_name || '1.2.0',
               releaseName: release.name || 'Latest Release',
               releaseNotes: release.body || 'No release notes provided.',
               downloadUrl: release.html_url || `https://github.com/${targetRepo}/releases`,
@@ -55,8 +55,8 @@ function checkGithubRelease(repo = 'CS24786/Cheque_Print') {
           } else {
             resolve({
               hasUpdate: false,
-              currentVersion: '1.1.0',
-              latestVersion: '1.1.0 (Latest)',
+              currentVersion: '1.2.0',
+              latestVersion: '1.2.0 (Latest)',
               message: 'Your system is running the latest official build.',
               downloadUrl: `https://github.com/${targetRepo}/releases`
             });
@@ -64,8 +64,8 @@ function checkGithubRelease(repo = 'CS24786/Cheque_Print') {
         } catch (e) {
           resolve({
             hasUpdate: false,
-            currentVersion: '1.1.0',
-            latestVersion: '1.1.0',
+            currentVersion: '1.2.0',
+            latestVersion: '1.2.0',
             message: 'Checked GitHub repository.'
           });
         }
@@ -75,8 +75,8 @@ function checkGithubRelease(repo = 'CS24786/Cheque_Print') {
     req.on('error', () => {
       resolve({
         hasUpdate: false,
-        currentVersion: '1.1.0',
-        latestVersion: '1.1.0',
+        currentVersion: '1.2.0',
+        latestVersion: '1.2.0',
         message: 'Could not connect to GitHub (Operating in Offline Mode).'
       });
     });
@@ -85,8 +85,8 @@ function checkGithubRelease(repo = 'CS24786/Cheque_Print') {
       req.destroy();
       resolve({
         hasUpdate: false,
-        currentVersion: '1.1.0',
-        latestVersion: '1.1.0',
+        currentVersion: '1.2.0',
+        latestVersion: '1.2.0',
         message: 'Connection timed out (Operating in Offline Mode).'
       });
     });
@@ -224,7 +224,7 @@ function registerIpcHandlers(mainWindow) {
   // --- App Info & Window Controls ---
   ipcMain.handle('app:getInfo', () => ({
     name: 'Cheque Printing & Management System',
-    version: '1.1.0',
+    version: '1.2.0',
     platform: process.platform
   }));
 

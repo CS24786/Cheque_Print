@@ -35,6 +35,8 @@ function createWindow() {
     show: false
   });
 
+  mainWindow.setMenuBarVisibility(false);
+
   // Register IPC handlers before loading UI so initial mount invokes never fail
   if (!ipcRegistered) {
     registerIpcHandlers(mainWindow);
