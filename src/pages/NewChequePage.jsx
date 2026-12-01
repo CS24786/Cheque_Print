@@ -185,21 +185,16 @@ export default function NewChequePage() {
   const numericAmount = parseFloat(amountStr) || 0;
   const amountWords = numericAmount > 0 ? amountToPakistaniWords(numericAmount) : '';
 
-  // Parse date into 8 discrete digits for physical cheque boxes: DDMMYYYY
-  const getDateDigits = () => {
-    if (!chequeDate) return ['', '', '', '', '', '', '', ''];
+  // Format date in DD/MM/YYYY compact slashed format for cheque leaf
+  const formatPrePrintDate = () => {
+    if (!chequeDate) return 'DD/MM/YYYY';
     const parts = chequeDate.split('-');
     if (parts.length === 3) {
-      const year = parts[0];
-      const month = parts[1];
-      const day = parts[2];
-      const str = `${day}${month}${year}`;
-      return str.split('').slice(0, 8);
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
     }
-    return ['', '', '', '', '', '', '', ''];
+    return chequeDate;
   };
-
-  const dateDigits = getDateDigits();
+  const formattedChequeDate = formatPrePrintDate();
 
   // Print Submit Handler
   const handlePrintSubmit = async (e) => {
@@ -667,32 +662,27 @@ export default function NewChequePage() {
               </div>
             )}
 
-            {/* 1. Date Digits aligned into 8 contiguous date boxes: [D][D] [M][M] [Y][Y][Y][Y] */}
+            {/* 1. Date with slashes (DD/MM/YYYY), larger font, dark & prominent */}
             <div
-              className="absolute flex items-center"
+              className="absolute whitespace-nowrap font-mono font-black text-black tracking-wide leading-none"
               style={{
-                left: `${(activeTemplate.date_x ? (activeTemplate.date_x / (activeTemplate.width_mm || 195)) * 100 : 68)}%`,
-                top: `${(activeTemplate.date_y ? (activeTemplate.date_y / (activeTemplate.height_mm || 90)) * 100 : 16)}%`,
-                width: `${(((activeTemplate.date_box_width || 5.15) * 8) / (activeTemplate.width_mm || 195)) * 100}%`
+                left: `${(((activeTemplate.date_x ?? 144) + (activeTemplate.offset_x_mm || 0)) / (activeTemplate.width_mm || 195)) * 100}%`,
+                top: `${(((activeTemplate.date_y ?? 11.5) + (activeTemplate.offset_y_mm || 0)) / (activeTemplate.height_mm || 90)) * 100}%`,
+                fontSize: `${Math.max(19, (activeTemplate.date_font_size || 16) * 1.25)}px`,
+                fontWeight: 900,
+                color: '#000000'
               }}
             >
-              {dateDigits.map((digit, idx) => (
-                <span
-                  key={idx}
-                  style={{ width: `${100 / 8}%` }}
-                  className="inline-block font-mono font-bold text-xs sm:text-sm text-blue-950 text-center leading-none"
-                >
-                  {digit || '•'}
-                </span>
-              ))}
+              {formattedChequeDate}
             </div>
 
             {/* 2. Payee Name on the Pay line */}
             <div
-              className="absolute font-bold text-xs sm:text-base text-blue-950 uppercase tracking-wide truncate max-w-[65%]"
+              className="absolute font-bold text-xs sm:text-base text-slate-950 uppercase tracking-wide truncate max-w-[65%]"
               style={{
-                left: `${(activeTemplate.payee_x ? (activeTemplate.payee_x / (activeTemplate.width_mm || 195)) * 100 : 18)}%`,
-                top: `${(activeTemplate.payee_y ? (activeTemplate.payee_y / (activeTemplate.height_mm || 90)) * 100 : 27)}%`
+                left: `${(((activeTemplate.payee_x ?? 32) + (activeTemplate.offset_x_mm || 0)) / (activeTemplate.width_mm || 195)) * 100}%`,
+                top: `${(((activeTemplate.payee_y ?? 24.5) + (activeTemplate.offset_y_mm || 0)) / (activeTemplate.height_mm || 90)) * 100}%`,
+                fontFamily: activeTemplate.font_family || 'Arial'
               }}
             >
               {payeeName || 'Select Payee / Party'}
@@ -700,10 +690,10 @@ export default function NewChequePage() {
 
             {/* 3. Amount in Words on the Rupees line */}
             <div
-              className="absolute font-serif font-bold text-xs sm:text-sm text-blue-950 leading-tight max-w-[70%]"
+              className="absolute font-serif font-bold text-xs sm:text-sm text-slate-950 leading-tight max-w-[70%]"
               style={{
-                left: `${(activeTemplate.amount_words_x ? (activeTemplate.amount_words_x / (activeTemplate.width_mm || 195)) * 100 : 21)}%`,
-                top: `${(activeTemplate.amount_words_y ? (activeTemplate.amount_words_y / (activeTemplate.height_mm || 90)) * 100 : 39)}%`
+                left: `${(((activeTemplate.amount_words_x ?? 40) + (activeTemplate.offset_x_mm || 0)) / (activeTemplate.width_mm || 195)) * 100}%`,
+                top: `${(((activeTemplate.amount_words_y ?? 35) + (activeTemplate.offset_y_mm || 0)) / (activeTemplate.height_mm || 90)) * 100}%`
               }}
             >
               {amountWords ? amountWords : 'Enter amount above'}
@@ -711,10 +701,10 @@ export default function NewChequePage() {
 
             {/* 4. PKR Amount in Digits inside the PKR box */}
             <div
-              className="absolute font-mono font-black text-xs sm:text-base text-blue-950 tracking-wider"
+              className="absolute font-mono font-black text-xs sm:text-base text-slate-950 tracking-wider"
               style={{
-                left: `${(activeTemplate.amount_digits_x ? (activeTemplate.amount_digits_x / (activeTemplate.width_mm || 195)) * 100 : 74)}%`,
-                top: `${(activeTemplate.amount_digits_y ? (activeTemplate.amount_digits_y / (activeTemplate.height_mm || 90)) * 100 : 47)}%`
+                left: `${(((activeTemplate.amount_digits_x ?? 144) + (activeTemplate.offset_x_mm || 0)) / (activeTemplate.width_mm || 195)) * 100}%`,
+                top: `${(((activeTemplate.amount_digits_y ?? 42) + (activeTemplate.offset_y_mm || 0)) / (activeTemplate.height_mm || 90)) * 100}%`
               }}
             >
               {numericAmount > 0 ? `= ${numericAmount.toLocaleString('en-PK')} /-` : '= 0 /-'}

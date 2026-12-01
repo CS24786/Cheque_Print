@@ -19,13 +19,13 @@ function formatChequeDate(dateStr, format = 'DD-MM-YYYY') {
   if (format === 'DD-MM-YYYY') {
     return `${day} - ${month} - ${year}`;
   } else if (format === 'DD/MM/YYYY') {
-    return `${day} / ${month} / ${year}`;
+    return `${day}/${month}/${year}`;
   } else if (format === 'SPACED') {
     // Each digit separated by space for individual boxes on physical cheque leaf
     const d = `${day}${month}${year}`;
     return d.split('').join('  ');
   }
-  return `${day} - ${month} - ${year}`;
+  return `${day}/${month}/${year}`;
 }
 
 /**
@@ -101,16 +101,8 @@ function generateChequePrintHtml(chequeData, template) {
   });
   const formattedDigits = `= ${rupees} /-`;
 
-  // Format date into discrete digits for physical 8-box cheque leaf
-  const dateParts = (chequeData.cheque_date || '').split('-');
-  let dateDigitsHtml = '';
-  if (dateParts.length === 3) {
-    const raw = `${dateParts[2]}${dateParts[1]}${dateParts[0]}`.split('').slice(0, 8);
-    const boxW = date_box_width || 5.15;
-    dateDigitsHtml = raw.map((d) => `<span style="display:inline-block;width:${boxW}mm;text-align:center;font-family:monospace;font-weight:bold;">${d}</span>`).join('');
-  } else {
-    dateDigitsHtml = chequeData.cheque_date || '';
-  }
+  // Format date with slashes (DD/MM/YYYY) compact, bold, dark and prominent
+  const formattedDate = formatChequeDate(chequeData.cheque_date, 'DD/MM/YYYY');
 
   return `
 <!DOCTYPE html>
@@ -148,8 +140,11 @@ function generateChequePrintHtml(chequeData, template) {
     .date-field {
       left: ${effDateX}mm;
       top: ${effDateY}mm;
-      font-size: ${date_font_size}pt;
-      font-weight: 700;
+      font-size: ${Math.max(15, date_font_size || 16)}pt;
+      font-weight: 900;
+      font-family: monospace, ${font_family}, sans-serif;
+      color: #000000;
+      letter-spacing: 0.5px;
       display: flex;
       align-items: center;
     }
@@ -215,7 +210,7 @@ function generateChequePrintHtml(chequeData, template) {
 </head>
 <body>
   <!-- Strictly variable print elements only -->
-  <div class="cheque-field date-field">${dateDigitsHtml}</div>
+  <div class="cheque-field date-field">${formattedDate}</div>
   <div class="cheque-field payee-field">${chequeData.payee_name}</div>
   <div class="cheque-field amount-words-field-1">${line1}</div>
   ${line2 ? `<div class="cheque-field amount-words-field-2">${line2}</div>` : ''}

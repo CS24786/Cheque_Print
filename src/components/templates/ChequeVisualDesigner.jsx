@@ -84,11 +84,6 @@ export default function ChequeVisualDesigner({ template, onSave, onDelete, onTes
     }
   };
 
-  // Preview scale: mm to pixels on screen (approx 3.6 px per mm)
-  const pxPerMm = 3.6;
-  const canvasWidthPx = Math.round((cfg.width_mm || 195) * pxPerMm);
-  const canvasHeightPx = Math.round((cfg.height_mm || 90) * pxPerMm);
-
   return (
     <div className="space-y-6 select-none">
       {/* Top Banner & Quick Actions */}
@@ -226,10 +221,10 @@ export default function ChequeVisualDesigner({ template, onSave, onDelete, onTes
           </div>
         </div>
 
-        {/* Card 3: Date Coordinates & Box Spacing */}
+        {/* Card 3: Date Coordinates & Font Size */}
         <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm space-y-3">
           <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center justify-between">
-            <span>Date & Box Distance</span>
+            <span>Date Coordinates</span>
             <Calendar className="w-3.5 h-3.5 text-blue-600" />
           </h4>
 
@@ -255,15 +250,17 @@ export default function ChequeVisualDesigner({ template, onSave, onDelete, onTes
               />
             </div>
             <div className="col-span-2">
-              <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Digit Box Distance (mm)</label>
+              <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Date Font Size (pt)</label>
               <input
                 type="number"
-                step="0.05"
-                value={cfg.date_box_width ?? 5.15}
-                onChange={(e) => updateField('date_box_width', parseFloat(e.target.value) || 5.15)}
-                className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded text-xs font-mono font-bold text-blue-700"
+                step="0.5"
+                min="10"
+                max="28"
+                value={cfg.date_font_size ?? 16}
+                onChange={(e) => updateField('date_font_size', parseFloat(e.target.value) || 16)}
+                className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded text-xs font-mono font-bold text-slate-900"
               />
-              <p className="text-[9px] text-slate-400 mt-0.5">Distance between single date digit boxes</p>
+              <p className="text-[9px] text-slate-400 mt-0.5">Format: DD/MM/YYYY (compact dark prominent)</p>
             </div>
           </div>
         </div>
@@ -321,12 +318,12 @@ export default function ChequeVisualDesigner({ template, onSave, onDelete, onTes
       </div>
 
       {/* ==================================================================== */}
-      {/* 2. BOTTOM SECTION: FULL-WIDTH CHEQUE LEAF CANVAS (MATCHING PRE-PRINT) */}
+      {/* 2. BOTTOM SECTION: FULL-WIDTH CHEQUE LEAF CANVAS (EQUAL TO PRE-PRINT) */}
       {/* ==================================================================== */}
       <div className="w-full space-y-4">
-        <div className="w-full bg-slate-900/5 p-4 sm:p-6 rounded-2xl border border-slate-200 overflow-x-auto flex flex-col items-center">
-          <div className="flex items-center justify-between w-full max-w-4xl mb-3 text-xs text-slate-500 font-medium">
-            <span className="flex items-center space-x-1.5 font-bold text-slate-700">
+        <div className="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3 gap-2">
+            <span className="flex items-center space-x-2 font-bold text-slate-800 text-sm">
               <Eye className="w-4 h-4 text-blue-600" />
               <span>Full-Width Cheque Leaf Canvas ({cfg.width_mm || 195}mm × {cfg.height_mm || 90}mm)</span>
             </span>
@@ -335,137 +332,110 @@ export default function ChequeVisualDesigner({ template, onSave, onDelete, onTes
             </span>
           </div>
 
-          {/* The Cheque Leaf Rectangle - Full Size Centered */}
-          <div className="w-full flex justify-center py-2">
+          {/* The Cheque Leaf Rectangle - Exact Same Size as Pre-Print View (w-full max-w-4xl aspect-[2.35/1]) */}
+          <div
+            className="relative w-full max-w-4xl mx-auto aspect-[2.35/1] bg-white rounded-2xl border border-slate-300 shadow-md overflow-hidden select-none"
+          >
+            {/* Optional Custom Bank Cheque Leaf Image Background */}
+            {cfg.background_image ? (
+              <div
+                className="absolute inset-0 pointer-events-none"
+                style={{
+                  backgroundImage: `url(${cfg.background_image})`,
+                  backgroundSize: '100% 100%',
+                  backgroundPosition: 'center',
+                  backgroundRepeat: 'no-repeat',
+                  opacity: imageOpacity
+                }}
+              />
+            ) : (
+              /* Default Watermark Layout Outline */
+              <div className="absolute inset-0 p-4 pointer-events-none opacity-25 flex flex-col justify-between">
+                <div className="flex justify-between items-start text-xs font-mono text-slate-500">
+                  <span>[BANK LEAF WATERMARK OUTLINE]</span>
+                  <span>DATE: [ DD/MM/YYYY ]</span>
+                </div>
+                <div className="text-xs font-mono text-slate-400">
+                  PAYEE: ____________________________________________________
+                </div>
+                <div className="text-xs font-mono text-slate-400">
+                  RUPEES: ___________________________________________________
+                </div>
+                <div className="flex justify-between items-end text-xs font-mono text-slate-500">
+                  <span>⑈012345⑈ 0240101⑈ 123456789⑈ 25</span>
+                  <span>[SIGNATURE SPACE]</span>
+                </div>
+              </div>
+            )}
+
+            {/* Variable Printed Elements positioned proportionally to match Pre-Print View */}
+
+            {/* 1. Date with slashes (DD/MM/YYYY), larger font, dark & prominent */}
             <div
-              className="relative bg-white shadow-xl rounded-md border-2 border-dashed border-slate-300 transition-all select-none overflow-hidden shrink-0"
+              onClick={() => setSelectedField('date')}
+              className={`absolute cursor-pointer px-1 py-0.5 rounded border z-10 whitespace-nowrap font-mono font-black text-black tracking-wide leading-none ${
+                selectedField === 'date'
+                  ? 'border-blue-600 bg-blue-50/80 shadow-xs ring-2 ring-blue-300'
+                  : 'border-transparent hover:border-blue-400 hover:bg-blue-50/40'
+              }`}
               style={{
-                width: `${canvasWidthPx}px`,
-                height: `${canvasHeightPx}px`
+                left: `${(((cfg.date_x ?? 144) + (cfg.offset_x_mm || 0)) / (cfg.width_mm || 195)) * 100}%`,
+                top: `${(((cfg.date_y ?? 11.5) + (cfg.offset_y_mm || 0)) / (cfg.height_mm || 90)) * 100}%`,
+                fontSize: `${Math.max(19, (cfg.date_font_size || 16) * 1.25)}px`,
+                fontWeight: 900,
+                color: '#000000'
               }}
             >
-              {/* Optional Custom Bank Cheque Leaf Image Background */}
-              {cfg.background_image ? (
-                <div
-                  className="absolute inset-0 pointer-events-none"
-                  style={{
-                    backgroundImage: `url(${cfg.background_image})`,
-                    backgroundSize: '100% 100%',
-                    backgroundPosition: 'center',
-                    backgroundRepeat: 'no-repeat',
-                    opacity: imageOpacity
-                  }}
-                />
-              ) : (
-                /* Default Watermark Layout Outline */
-                <div className="absolute inset-0 p-3 pointer-events-none opacity-20 flex flex-col justify-between">
-                  <div className="flex justify-between items-start text-[10px] font-mono text-slate-500">
-                    <span>[BANK LEAF WATERMARK OUTLINE]</span>
-                    <span>DATE: [ D D M M Y Y Y Y ]</span>
-                  </div>
-                  <div className="text-[10px] font-mono text-slate-400">
-                    PAYEE: ____________________________________________________
-                  </div>
-                  <div className="text-[10px] font-mono text-slate-400">
-                    RUPEES: ___________________________________________________
-                  </div>
-                  <div className="flex justify-between items-end text-[10px] font-mono text-slate-500">
-                    <span>⑈012345⑈ 0240101⑈ 123456789⑈ 25</span>
-                    <span>[SIGNATURE SPACE]</span>
-                  </div>
-                </div>
-              )}
+              28/11/2026
+            </div>
 
-              {/* Variable Printed Elements */}
+            {/* 2. Payee */}
+            <div
+              onClick={() => setSelectedField('payee')}
+              className={`absolute cursor-pointer p-0.5 rounded border z-10 font-bold text-xs sm:text-base text-slate-950 uppercase tracking-wide truncate max-w-[65%] ${
+                selectedField === 'payee'
+                  ? 'border-blue-600 bg-blue-50/80 shadow-xs ring-2 ring-blue-300'
+                  : 'border-transparent hover:border-blue-400 hover:bg-blue-50/40'
+              }`}
+              style={{
+                left: `${(((cfg.payee_x ?? 32) + (cfg.offset_x_mm || 0)) / (cfg.width_mm || 195)) * 100}%`,
+                top: `${(((cfg.payee_y ?? 24.5) + (cfg.offset_y_mm || 0)) / (cfg.height_mm || 90)) * 100}%`,
+                fontFamily: cfg.font_family || 'Arial'
+              }}
+            >
+              M/S DALDA FOODS LIMITED
+            </div>
 
-              {/* 1. Date Digits aligned into 8 physical discrete boxes: [D][D] [M][M] [Y][Y][Y][Y] */}
-              <div
-                onClick={() => setSelectedField('date')}
-                className={`absolute cursor-pointer p-0.5 rounded border z-10 flex items-center ${
-                  selectedField === 'date'
-                    ? 'border-blue-600 bg-blue-50/80 shadow-xs ring-2 ring-blue-300'
-                    : 'border-transparent hover:border-blue-400 hover:bg-blue-50/40'
-                }`}
-                style={{
-                  left: `${(cfg.date_x + (cfg.offset_x_mm || 0)) * pxPerMm}px`,
-                  top: `${(cfg.date_y + (cfg.offset_y_mm || 0)) * pxPerMm}px`,
-                  fontFamily: cfg.font_family || 'Arial',
-                  fontWeight: 700
-                }}
-              >
-                {['2', '8', '1', '1', '2', '0', '2', '6'].map((digit, idx) => (
-                  <span
-                    key={idx}
-                    className="inline-block text-center font-mono font-bold text-slate-900"
-                    style={{
-                      width: `${(cfg.date_box_width || 5.15) * pxPerMm}px`,
-                      fontSize: `${(cfg.date_font_size || 13) * 1.05}px`,
-                      lineHeight: '1'
-                    }}
-                  >
-                    {digit}
-                  </span>
-                ))}
-              </div>
+            {/* 3. Amount in Words on Single Primary Line */}
+            <div
+              onClick={() => setSelectedField('words')}
+              className={`absolute cursor-pointer p-0.5 rounded border z-10 whitespace-nowrap font-serif font-bold text-xs sm:text-sm text-slate-950 leading-tight max-w-[70%] ${
+                selectedField === 'words'
+                  ? 'border-blue-600 bg-blue-50/80 shadow-xs ring-2 ring-blue-300'
+                  : 'border-transparent hover:border-blue-400 hover:bg-blue-50/40'
+              }`}
+              style={{
+                left: `${(((cfg.amount_words_x ?? 40) + (cfg.offset_x_mm || 0)) / (cfg.width_mm || 195)) * 100}%`,
+                top: `${(((cfg.amount_words_y ?? 35) + (cfg.offset_y_mm || 0)) / (cfg.height_mm || 90)) * 100}%`
+              }}
+            >
+              Twelve Lakh Fifty Thousand Rupees Only
+            </div>
 
-              {/* 2. Payee */}
-              <div
-                onClick={() => setSelectedField('payee')}
-                className={`absolute cursor-pointer p-0.5 rounded border z-10 ${
-                  selectedField === 'payee'
-                    ? 'border-blue-600 bg-blue-50/80 shadow-xs ring-2 ring-blue-300'
-                    : 'border-transparent hover:border-blue-400 hover:bg-blue-50/40'
-                }`}
-                style={{
-                  left: `${(cfg.payee_x + (cfg.offset_x_mm || 0)) * pxPerMm}px`,
-                  top: `${(cfg.payee_y + (cfg.offset_y_mm || 0)) * pxPerMm}px`,
-                  fontSize: `${(cfg.payee_font_size || 13.5) * 1.1}px`,
-                  maxWidth: `${(cfg.payee_max_width || 140) * pxPerMm}px`,
-                  fontFamily: cfg.font_family || 'Arial',
-                  fontWeight: 700
-                }}
-              >
-                M/S DALDA FOODS LIMITED
-              </div>
-
-              {/* 3. Amount in Words on Single Primary Line */}
-              <div
-                onClick={() => setSelectedField('words')}
-                className={`absolute cursor-pointer p-0.5 rounded border z-10 whitespace-nowrap ${
-                  selectedField === 'words'
-                    ? 'border-blue-600 bg-blue-50/80 shadow-xs ring-2 ring-blue-300'
-                    : 'border-transparent hover:border-blue-400 hover:bg-blue-50/40'
-                }`}
-                style={{
-                  left: `${(cfg.amount_words_x + (cfg.offset_x_mm || 0)) * pxPerMm}px`,
-                  top: `${(cfg.amount_words_y + (cfg.offset_y_mm || 0)) * pxPerMm}px`,
-                  fontSize: `${(cfg.amount_words_font_size || 12.5) * 1.1}px`,
-                  maxWidth: `${(cfg.amount_words_max_width || 155) * pxPerMm}px`,
-                  fontFamily: cfg.font_family || 'Arial',
-                  fontWeight: 600
-                }}
-              >
-                Twelve Lakh Fifty Thousand Rupees Only
-              </div>
-
-              {/* 4. Amount in Digits */}
-              <div
-                onClick={() => setSelectedField('digits')}
-                className={`absolute cursor-pointer p-0.5 rounded border z-10 ${
-                  selectedField === 'digits'
-                    ? 'border-blue-600 bg-blue-50/80 shadow-xs ring-2 ring-blue-300'
-                    : 'border-transparent hover:border-blue-400 hover:bg-blue-50/40'
-                }`}
-                style={{
-                  left: `${(cfg.amount_digits_x + (cfg.offset_x_mm || 0)) * pxPerMm}px`,
-                  top: `${(cfg.amount_digits_y + (cfg.offset_y_mm || 0)) * pxPerMm}px`,
-                  fontSize: `${(cfg.amount_digits_font_size || 14.5) * 1.1}px`,
-                  fontFamily: cfg.font_family || 'Arial',
-                  fontWeight: 700
-                }}
-              >
-                = 1,250,000.00 /-
-              </div>
+            {/* 4. Amount in Digits */}
+            <div
+              onClick={() => setSelectedField('digits')}
+              className={`absolute cursor-pointer p-0.5 rounded border z-10 font-mono font-black text-xs sm:text-base text-slate-950 tracking-wider ${
+                selectedField === 'digits'
+                  ? 'border-blue-600 bg-blue-50/80 shadow-xs ring-2 ring-blue-300'
+                  : 'border-transparent hover:border-blue-400 hover:bg-blue-50/40'
+              }`}
+              style={{
+                left: `${(((cfg.amount_digits_x ?? 144) + (cfg.offset_x_mm || 0)) / (cfg.width_mm || 195)) * 100}%`,
+                top: `${(((cfg.amount_digits_y ?? 42) + (cfg.offset_y_mm || 0)) / (cfg.height_mm || 90)) * 100}%`
+              }}
+            >
+              = 1,250,000.00 /-
             </div>
           </div>
 
