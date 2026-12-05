@@ -442,11 +442,10 @@ export default function SettingsPage() {
         <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
           <button
             onClick={() => setActiveTab('templates')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 ${
-              activeTab === 'templates'
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 ${activeTab === 'templates'
                 ? 'bg-white text-blue-700 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
-            }`}
+              }`}
           >
             <Sliders className="w-3.5 h-3.5" />
             <span>Cheque Templates</span>
@@ -454,11 +453,10 @@ export default function SettingsPage() {
 
           <button
             onClick={() => setActiveTab('sample_data')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 ${
-              activeTab === 'sample_data'
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 ${activeTab === 'sample_data'
                 ? 'bg-white text-blue-700 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
-            }`}
+              }`}
           >
             <Database className="w-3.5 h-3.5" />
             <span>Sample Data & Reset</span>
@@ -466,11 +464,10 @@ export default function SettingsPage() {
 
           <button
             onClick={() => setActiveTab('updates')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 ${
-              activeTab === 'updates'
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 ${activeTab === 'updates'
                 ? 'bg-white text-blue-700 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
-            }`}
+              }`}
           >
             <Github className="w-3.5 h-3.5" />
             <span>GitHub Updates</span>
@@ -478,11 +475,10 @@ export default function SettingsPage() {
 
           <button
             onClick={() => setActiveTab('security')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 ${
-              activeTab === 'security'
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 ${activeTab === 'security'
                 ? 'bg-white text-blue-700 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
-            }`}
+              }`}
           >
             <Lock className="w-3.5 h-3.5" />
             <span>Security & Admin</span>
@@ -805,13 +801,12 @@ export default function SettingsPage() {
           {/* Update Result Card */}
           {updateInfo && (
             <div
-              className={`p-5 rounded-2xl border space-y-4 ${
-                updateInfo.hasUpdate
+              className={`p-5 rounded-2xl border space-y-4 ${updateInfo.hasUpdate
                   ? 'bg-blue-50/70 border-blue-200'
                   : updateInfo.repoInaccessible || updateInfo.offline
                     ? 'bg-amber-50/80 border-amber-200'
                     : 'bg-emerald-50/70 border-emerald-200'
-              }`}
+                }`}
             >
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                 <div className="space-y-1">
@@ -883,9 +878,8 @@ export default function SettingsPage() {
 
                   <div className="w-full bg-slate-100 h-3 rounded-full overflow-hidden p-0.5 border border-slate-200">
                     <div
-                      className={`h-full rounded-full transition-all duration-300 ${
-                        downloadComplete ? 'bg-emerald-500' : 'bg-blue-600'
-                      }`}
+                      className={`h-full rounded-full transition-all duration-300 ${downloadComplete ? 'bg-emerald-500' : 'bg-blue-600'
+                        }`}
                       style={{ width: `${downloadProgress}%` }}
                     />
                   </div>

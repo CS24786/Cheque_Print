@@ -13,9 +13,12 @@ const dashboardService = require('../services/dashboardService.cjs');
 const backupService = require('../services/backupService.cjs');
 const settingsService = require('../services/settingsService.cjs');
 const { loadSampleFmcgData, resetDatabaseToZero } = require('../db/database.cjs');
-const pkg = require('../../package.json');
 
-const APP_VERSION = pkg.version || '1.4.0';
+let APP_VERSION = '1.4.0';
+try {
+  const pkg = require('../../package.json');
+  if (pkg?.version) APP_VERSION = pkg.version;
+} catch {}
 
 function compareSemver(a = '0.0.0', b = '0.0.0') {
   const cleanA = String(a).replace(/^v/i, '').split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
@@ -129,8 +132,8 @@ function downloadGithubAsset(url, fileName, mainWindow, redirectCount = 0) {
     }
 
     const parsed = new URL(url);
-    const allowedHosts = ['github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com'];
-    if (!allowedHosts.some((h) => parsed.hostname === h || parsed.hostname.endsWith(`.${h}`))) {
+    const allowedHosts = ['github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com', 'github-releases.githubusercontent.com'];
+    if (!allowedHosts.some((h) => parsed.hostname === h || parsed.hostname.endsWith(`.${h}`) || parsed.hostname.endsWith('.githubusercontent.com'))) {
       return reject(new Error('Untrusted download host.'));
     }
 
@@ -175,6 +178,12 @@ function downloadGithubAsset(url, fileName, mainWindow, redirectCount = 0) {
         });
 
         res.pipe(outStream);
+
+        res.on('error', (err) => {
+          outStream.destroy();
+          fs.unlink(destPath, () => {});
+          reject(err);
+        });
 
         outStream.on('finish', () => {
           outStream.close(() => {
@@ -297,7 +306,10 @@ function registerIpcHandlers(mainWindow) {
   ipcMain.handle('system:loadSampleData', wrapHandler(() => loadSampleFmcgData()));
   ipcMain.handle('system:resetDatabase', wrapHandler(() => resetDatabaseToZero()));
   ipcMain.handle('system:checkGithubUpdate', wrapHandler((_, repo) => checkGithubRelease(repo)));
-  ipcMain.handle('system:downloadUpdate', wrapHandler((_, payload) => downloadGithubAsset(payload?.url, payload?.fileName, mainWindow)));
+  ipcMain.handle('system:downloadUpdate', wrapHandler((event, payload) => {
+    const win = BrowserWindow.fromWebContents(event.sender) || mainWindow;
+    return downloadGithubAsset(payload?.url, payload?.fileName, win);
+  }));
   ipcMain.handle('system:installUpdate', wrapHandler((_, filePath) => {
     const tempDir = path.resolve(app.getPath('temp'));
     const resolved = path.resolve(filePath || '');
@@ -313,7 +325,6 @@ function registerIpcHandlers(mainWindow) {
   // --- PDF Report Export Handler (Zero headers, crisp A4 PDF) ---
   ipcMain.handle('reports:savePdf', wrapHandler(async (event) => {
     const { dialog } = require('electron');
-    const fs = require('fs');
     const win = BrowserWindow.fromWebContents(event.sender);
 
     const defaultFileName = `Cheque_Statement_${new Date().toISOString().slice(0, 10)}.pdf`;

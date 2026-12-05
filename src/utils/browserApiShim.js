@@ -813,39 +813,80 @@ export function setupBrowserApiShim() {
         return { success: true, message: 'Database reset to zero data successfully.' };
       },
       checkGithubUpdate: async (repo = 'CS24786/Cheque_Print') => {
+        const targetRepo = (repo || 'CS24786/Cheque_Print').trim();
+        const compareVer = (a = '0.0.0', b = '0.0.0') => {
+          const pa = String(a).replace(/^v/i, '').split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
+          const pb = String(b).replace(/^v/i, '').split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
+          for (let i = 0; i < 3; i++) {
+            const d = (pa[i] || 0) - (pb[i] || 0);
+            if (d !== 0) return d;
+          }
+          return 0;
+        };
         try {
-          const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
-            headers: { 'Accept': 'application/vnd.github.v3+json' }
+          let res = await fetch(`https://api.github.com/repos/${targetRepo}/releases/latest`, {
+            headers: { Accept: 'application/vnd.github+json' }
           });
-          if (res.ok) {
-            const data = await res.json();
-            const isNewer = data.tag_name && !data.tag_name.includes('1.4.0');
+          let release = res.ok ? await res.json() : null;
+          if (!release && res.status === 404) {
+            const listRes = await fetch(`https://api.github.com/repos/${targetRepo}/releases?per_page=5`, {
+              headers: { Accept: 'application/vnd.github+json' }
+            });
+            if (listRes.ok) {
+              const list = await listRes.json();
+              if (Array.isArray(list)) release = list.find((r) => !r.draft) || null;
+            }
+          }
+          if (release) {
+            const tag = release.tag_name || 'v1.4.0';
+            const isNewer = compareVer(tag, '1.4.0') > 0;
+            const exeAsset = Array.isArray(release.assets)
+              ? release.assets.find((a) => a.name && a.name.toLowerCase().endsWith('.exe'))
+              : null;
             return {
               success: true,
               data: {
                 hasUpdate: isNewer,
                 currentVersion: '1.4.0',
-                latestVersion: data.tag_name || '1.4.0',
-                releaseName: data.name || 'Latest Release',
-                releaseNotes: data.body || 'No release notes provided.',
-                downloadUrl: data.html_url || `https://github.com/${repo}/releases`,
-                publishedAt: data.published_at
+                latestVersion: tag,
+                releaseName: release.name || tag,
+                releaseNotes: release.body || 'New release build available on GitHub.',
+                downloadUrl: release.html_url || `https://github.com/${targetRepo}/releases`,
+                assetUrl: exeAsset ? exeAsset.browser_download_url : null,
+                assetName: exeAsset ? exeAsset.name : null,
+                assetSize: exeAsset ? exeAsset.size : 0,
+                publishedAt: release.published_at,
+                message: isNewer
+                  ? `New release ${tag} is ready to download and install.`
+                  : `System is running the latest official release (${tag}).`
               }
             };
           }
+          return {
+            success: true,
+            data: {
+              hasUpdate: false,
+              repoInaccessible: true,
+              currentVersion: '1.4.0',
+              latestVersion: 'v1.4.0',
+              message:
+                'Could not fetch public releases from this GitHub repository (404). Ensure the repository is Public and a Release with an .exe installer is published.',
+              downloadUrl: `https://github.com/${targetRepo}/releases`
+            }
+          };
         } catch (e) {
-          // offline
+          return {
+            success: true,
+            data: {
+              hasUpdate: false,
+              offline: true,
+              currentVersion: '1.4.0',
+              latestVersion: 'v1.4.0',
+              message: 'Could not connect to GitHub (Offline Mode).',
+              downloadUrl: `https://github.com/${targetRepo}/releases`
+            }
+          };
         }
-        return {
-          success: true,
-          data: {
-            hasUpdate: false,
-            currentVersion: '1.4.0',
-            latestVersion: '1.4.0 (Latest)',
-            message: 'You are using the latest version of Cheque Management System.',
-            downloadUrl: `https://github.com/${repo}/releases`
-          }
-        };
       }
     },
 
