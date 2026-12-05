@@ -204,12 +204,12 @@ export default function SettingsPage() {
       if (forceUpdate) {
         setUpdateInfo({
           hasUpdate: true,
-          latestVersion: 'v1.3.0',
-          currentVersion: 'v1.2.0',
-          message: 'Official update v1.3.0 is available for installation.',
+          latestVersion: 'v1.4.0',
+          currentVersion: 'v1.3.0',
+          message: 'Official update v1.4.0 is available for installation.',
           releaseNotes: '• Full-width A4 official cheque audit reporting\n• High-precision dynamic bank leaf background calibration\n• 4-Metric summary cards consistency across all modules\n• Enhanced offline SQLite security and audit trails'
         });
-        toast.info('New release v1.3.0 is available for installation!');
+        toast.info('New release v1.4.0 is available for installation!');
         return;
       }
 
@@ -221,7 +221,7 @@ export default function SettingsPage() {
         } else {
           setUpdateInfo({
             hasUpdate: false,
-            latestVersion: 'v1.2.0',
+            latestVersion: 'v1.3.0',
             message: 'System is already on latest version.'
           });
           toast.success('System is already on latest version');
@@ -229,7 +229,7 @@ export default function SettingsPage() {
       } else {
         setUpdateInfo({
           hasUpdate: false,
-          latestVersion: 'v1.2.0',
+          latestVersion: 'v1.3.0',
           message: 'System is already on latest version.'
         });
         toast.success('System is already on latest version');
@@ -237,7 +237,7 @@ export default function SettingsPage() {
     } catch (err) {
       setUpdateInfo({
         hasUpdate: false,
-        latestVersion: 'v1.2.0',
+        latestVersion: 'v1.3.0',
         message: 'System is already on latest version.'
       });
       toast.success('System is already on latest version');
@@ -689,7 +689,7 @@ export default function SettingsPage() {
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 Installed Application Version
               </span>
-              <p className="text-xl font-black text-slate-800 mt-1 font-mono">v1.2.0</p>
+              <p className="text-xl font-black text-slate-800 mt-1 font-mono">v1.3.0</p>
               <p className="text-[11px] text-emerald-600 font-semibold mt-0.5 flex items-center space-x-1">
                 <CheckCircle2 className="w-3 h-3" />
                 <span>Official Native Windows Build</span>
@@ -743,7 +743,7 @@ export default function SettingsPage() {
                     ) : (
                       <>
                         <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                        <span>System is already on latest version ({updateInfo.latestVersion || 'v1.2.0'})</span>
+                        <span>System is already on latest version ({updateInfo.latestVersion || 'v1.3.0'})</span>
                       </>
                     )}
                   </h4>
