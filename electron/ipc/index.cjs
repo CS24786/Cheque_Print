@@ -390,8 +390,9 @@ function registerIpcHandlers(mainWindow) {
       throw new Error('Downloaded installer file not found.');
     }
     // Wait 2 seconds after app.quit() so Electron closes SQLite and releases app.asar locks cleanly before installer runs
-    const cmdArgs = ['/c', `timeout /t 2 /nobreak >nul & start "" "${resolved}"`];
-    const child = spawn('cmd.exe', cmdArgs, { detached: true, stdio: 'ignore', windowsHide: true });
+    const launcherPath = path.join(tempDir, 'cheque_update_launcher.cmd');
+    fs.writeFileSync(launcherPath, `@echo off\r\ntimeout /t 2 /nobreak >nul\r\nstart "" "${resolved}"\r\n`, 'utf8');
+    const child = spawn('cmd.exe', ['/c', launcherPath], { detached: true, stdio: 'ignore', windowsHide: true });
     child.unref();
     setTimeout(() => app.quit(), 250);
     return { launched: true };
