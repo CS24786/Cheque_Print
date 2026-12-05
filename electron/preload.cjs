@@ -87,7 +87,14 @@ contextBridge.exposeInMainWorld('api', {
   system: {
     loadSampleData: () => ipcRenderer.invoke('system:loadSampleData'),
     resetDatabase: () => ipcRenderer.invoke('system:resetDatabase'),
-    checkGithubUpdate: (repo) => ipcRenderer.invoke('system:checkGithubUpdate', repo)
+    checkGithubUpdate: (repo) => ipcRenderer.invoke('system:checkGithubUpdate', repo),
+    downloadUpdate: (payload) => ipcRenderer.invoke('system:downloadUpdate', payload),
+    installUpdate: (filePath) => ipcRenderer.invoke('system:installUpdate', filePath),
+    onDownloadProgress: (cb) => {
+      const handler = (_event, data) => cb(data);
+      ipcRenderer.on('system:downloadProgress', handler);
+      return () => ipcRenderer.removeListener('system:downloadProgress', handler);
+    }
   },
 
   // App & Window Management

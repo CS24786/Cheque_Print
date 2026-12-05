@@ -1,5 +1,8 @@
-const { ipcMain, shell, BrowserWindow } = require('electron');
+const { ipcMain, shell, BrowserWindow, app } = require('electron');
 const https = require('https');
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
 const authService = require('../services/authService.cjs');
 const bankService = require('../services/bankService.cjs');
 const supplierService = require('../services/supplierService.cjs');
@@ -10,86 +13,190 @@ const dashboardService = require('../services/dashboardService.cjs');
 const backupService = require('../services/backupService.cjs');
 const settingsService = require('../services/settingsService.cjs');
 const { loadSampleFmcgData, resetDatabaseToZero } = require('../db/database.cjs');
+const pkg = require('../../package.json');
 
-function wrapHandler(fn) {
-  return async (event, ...args) => {
-    try {
-      const data = await fn(event, ...args);
-      return { success: true, data };
-    } catch (err) {
-      console.error('[IPC Error]', err);
-      return { success: false, error: err.message || 'An unexpected error occurred.' };
+const APP_VERSION = pkg.version || '1.4.0';
+
+function compareSemver(a = '0.0.0', b = '0.0.0') {
+  const cleanA = String(a).replace(/^v/i, '').split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
+  const cleanB = String(b).replace(/^v/i, '').split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    const diff = (cleanA[i] || 0) - (cleanB[i] || 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+function fetchGithubJson(apiPath) {
+  return new Promise((resolve) => {
+    const req = https.get(
+      {
+        hostname: 'api.github.com',
+        path: apiPath,
+        headers: {
+          'User-Agent': `Cheque-Print-Desktop-App/${APP_VERSION}`,
+          Accept: 'application/vnd.github+json'
+        },
+        timeout: 6000
+      },
+      (res) => {
+        let rawData = '';
+        res.on('data', (chunk) => { rawData += chunk; });
+        res.on('end', () => {
+          try {
+            const parsed = rawData ? JSON.parse(rawData) : null;
+            resolve({ statusCode: res.statusCode, data: parsed });
+          } catch {
+            resolve({ statusCode: res.statusCode, data: null });
+          }
+        });
+      }
+    );
+    req.on('error', (err) => resolve({ statusCode: 0, error: err.message }));
+    req.on('timeout', () => {
+      req.destroy();
+      resolve({ statusCode: 0, error: 'Connection timed out' });
+    });
+  });
+}
+
+async function checkGithubRelease(repo = 'CS24786/Cheque_Print') {
+  const targetRepo = (repo || 'CS24786/Cheque_Print').trim();
+  const latestRes = await fetchGithubJson(`/repos/${targetRepo}/releases/latest`);
+
+  if (latestRes.statusCode === 0) {
+    return {
+      hasUpdate: false,
+      offline: true,
+      currentVersion: APP_VERSION,
+      latestVersion: `v${APP_VERSION}`,
+      message: `Could not reach GitHub (${latestRes.error || 'Offline Mode'}).`,
+      downloadUrl: `https://github.com/${targetRepo}/releases`
+    };
+  }
+
+  let release = latestRes.statusCode === 200 ? latestRes.data : null;
+
+  // Fallback to /releases list in case release was marked as pre-release
+  if (!release && latestRes.statusCode === 404) {
+    const listRes = await fetchGithubJson(`/repos/${targetRepo}/releases?per_page=5`);
+    if (listRes.statusCode === 200 && Array.isArray(listRes.data)) {
+      release = listRes.data.find((r) => !r.draft) || null;
     }
+  }
+
+  if (!release) {
+    return {
+      hasUpdate: false,
+      repoInaccessible: true,
+      currentVersion: APP_VERSION,
+      latestVersion: `v${APP_VERSION}`,
+      message:
+        'Could not fetch public releases from this GitHub repository (404). Ensure the repository is Public and a Release with an .exe installer is published.',
+      downloadUrl: `https://github.com/${targetRepo}/releases`
+    };
+  }
+
+  const tag = release.tag_name || `v${APP_VERSION}`;
+  const isNewer = compareSemver(tag, APP_VERSION) > 0;
+  const assets = Array.isArray(release.assets) ? release.assets : [];
+  const exeAsset = assets.find((a) => a.name && a.name.toLowerCase().endsWith('.exe')) || null;
+
+  return {
+    hasUpdate: isNewer,
+    currentVersion: APP_VERSION,
+    latestVersion: tag,
+    releaseName: release.name || tag,
+    releaseNotes: release.body || 'New release build available on GitHub.',
+    downloadUrl: release.html_url || `https://github.com/${targetRepo}/releases`,
+    assetUrl: exeAsset ? exeAsset.browser_download_url : null,
+    assetName: exeAsset ? exeAsset.name : null,
+    assetSize: exeAsset ? exeAsset.size : 0,
+    publishedAt: release.published_at,
+    message: isNewer
+      ? `New release ${tag} is ready to download and install.`
+      : `System is running the latest official release (${tag}).`
   };
 }
 
-function checkGithubRelease(repo = 'CS24786/Cheque_Print') {
-  return new Promise((resolve) => {
-    const targetRepo = repo || 'CS24786/Cheque_Print';
-    const options = {
-      hostname: 'api.github.com',
-      path: `/repos/${targetRepo}/releases/latest`,
-      headers: {
-        'User-Agent': 'Cheque-Print-Desktop-App/1.3.0'
-      },
-      timeout: 5000
-    };
+function downloadGithubAsset(url, fileName, mainWindow, redirectCount = 0) {
+  return new Promise((resolve, reject) => {
+    if (!url || !url.startsWith('https://')) {
+      return reject(new Error('Invalid update download URL.'));
+    }
+    if (redirectCount > 6) {
+      return reject(new Error('Too many redirects while downloading update.'));
+    }
 
-    const req = https.get(options, (res) => {
-      let rawData = '';
-      res.on('data', chunk => { rawData += chunk; });
-      res.on('end', () => {
-        try {
-          if (res.statusCode === 200) {
-            const release = JSON.parse(rawData);
-            const isNewer = release.tag_name && !release.tag_name.includes('1.3.0');
-            resolve({
-              hasUpdate: isNewer,
-              currentVersion: '1.3.0',
-              latestVersion: release.tag_name || '1.3.0',
-              releaseName: release.name || 'Latest Release',
-              releaseNotes: release.body || 'No release notes provided.',
-              downloadUrl: release.html_url || `https://github.com/${targetRepo}/releases`,
-              publishedAt: release.published_at
-            });
-          } else {
-            resolve({
-              hasUpdate: false,
-              currentVersion: '1.3.0',
-              latestVersion: '1.3.0 (Latest)',
-              message: 'Your system is running the latest official build.',
-              downloadUrl: `https://github.com/${targetRepo}/releases`
+    const parsed = new URL(url);
+    const allowedHosts = ['github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com'];
+    if (!allowedHosts.some((h) => parsed.hostname === h || parsed.hostname.endsWith(`.${h}`))) {
+      return reject(new Error('Untrusted download host.'));
+    }
+
+    const req = https.get(
+      url,
+      {
+        headers: {
+          'User-Agent': `Cheque-Print-Desktop-App/${APP_VERSION}`,
+          Accept: 'application/octet-stream'
+        }
+      },
+      (res) => {
+        if ([301, 302, 307, 308].includes(res.statusCode) && res.headers.location) {
+          res.resume();
+          const nextUrl = new URL(res.headers.location, url).toString();
+          return downloadGithubAsset(nextUrl, fileName, mainWindow, redirectCount + 1)
+            .then(resolve)
+            .catch(reject);
+        }
+
+        if (res.statusCode !== 200) {
+          res.resume();
+          return reject(new Error(`Download failed with HTTP ${res.statusCode}`));
+        }
+
+        const safeName = (fileName || 'Cheque_Printing_Setup.exe').replace(/[^a-zA-Z0-9._ -]/g, '_');
+        const destPath = path.join(app.getPath('temp'), safeName);
+        const totalBytes = parseInt(res.headers['content-length'] || '0', 10);
+        let downloadedBytes = 0;
+
+        const outStream = fs.createWriteStream(destPath);
+        res.on('data', (chunk) => {
+          downloadedBytes += chunk.length;
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            const percent = totalBytes > 0 ? Math.min(99, Math.round((downloadedBytes / totalBytes) * 100)) : 50;
+            mainWindow.webContents.send('system:downloadProgress', {
+              percent,
+              downloadedBytes,
+              totalBytes
             });
           }
-        } catch (e) {
-          resolve({
-            hasUpdate: false,
-            currentVersion: '1.3.0',
-            latestVersion: '1.3.0',
-            message: 'Checked GitHub repository.'
+        });
+
+        res.pipe(outStream);
+
+        outStream.on('finish', () => {
+          outStream.close(() => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('system:downloadProgress', {
+                percent: 100,
+                downloadedBytes,
+                totalBytes: totalBytes || downloadedBytes
+              });
+            }
+            resolve({ success: true, filePath: destPath, fileName: safeName });
           });
-        }
-      });
-    });
+        });
 
-    req.on('error', () => {
-      resolve({
-        hasUpdate: false,
-        currentVersion: '1.3.0',
-        latestVersion: '1.3.0',
-        message: 'Could not connect to GitHub (Operating in Offline Mode).'
-      });
-    });
+        outStream.on('error', (err) => {
+          fs.unlink(destPath, () => {});
+          reject(err);
+        });
+      }
+    );
 
-    req.on('timeout', () => {
-      req.destroy();
-      resolve({
-        hasUpdate: false,
-        currentVersion: '1.3.0',
-        latestVersion: '1.3.0',
-        message: 'Connection timed out (Operating in Offline Mode).'
-      });
-    });
+    req.on('error', reject);
   });
 }
 
@@ -190,6 +297,18 @@ function registerIpcHandlers(mainWindow) {
   ipcMain.handle('system:loadSampleData', wrapHandler(() => loadSampleFmcgData()));
   ipcMain.handle('system:resetDatabase', wrapHandler(() => resetDatabaseToZero()));
   ipcMain.handle('system:checkGithubUpdate', wrapHandler((_, repo) => checkGithubRelease(repo)));
+  ipcMain.handle('system:downloadUpdate', wrapHandler((_, payload) => downloadGithubAsset(payload?.url, payload?.fileName, mainWindow)));
+  ipcMain.handle('system:installUpdate', wrapHandler((_, filePath) => {
+    const tempDir = path.resolve(app.getPath('temp'));
+    const resolved = path.resolve(filePath || '');
+    if (!resolved.startsWith(tempDir) || !resolved.toLowerCase().endsWith('.exe') || !fs.existsSync(resolved)) {
+      throw new Error('Downloaded installer file not found.');
+    }
+    const child = spawn(resolved, [], { detached: true, stdio: 'ignore' });
+    child.unref();
+    setTimeout(() => app.quit(), 400);
+    return { launched: true };
+  }));
 
   // --- PDF Report Export Handler (Zero headers, crisp A4 PDF) ---
   ipcMain.handle('reports:savePdf', wrapHandler(async (event) => {
@@ -224,7 +343,7 @@ function registerIpcHandlers(mainWindow) {
   // --- App Info & Window Controls ---
   ipcMain.handle('app:getInfo', () => ({
     name: 'Cheque Printing & Management System',
-    version: '1.3.0',
+    version: APP_VERSION,
     platform: process.platform
   }));
 

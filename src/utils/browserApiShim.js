@@ -760,7 +760,7 @@ export function setupBrowserApiShim() {
           backup_retention_days: '30',
           business_name: 'Al-Madina Traders Wholesale Distribution',
           github_repo: 'CS24786/Cheque_Print',
-          app_version: '1.3.0'
+          app_version: '1.4.0'
         }
       }),
       updateSettings: async (payload) => ({ success: true, data: payload })
@@ -819,13 +819,13 @@ export function setupBrowserApiShim() {
           });
           if (res.ok) {
             const data = await res.json();
-            const isNewer = data.tag_name && !data.tag_name.includes('1.3.0');
+            const isNewer = data.tag_name && !data.tag_name.includes('1.4.0');
             return {
               success: true,
               data: {
                 hasUpdate: isNewer,
-                currentVersion: '1.3.0',
-                latestVersion: data.tag_name || '1.3.0',
+                currentVersion: '1.4.0',
+                latestVersion: data.tag_name || '1.4.0',
                 releaseName: data.name || 'Latest Release',
                 releaseNotes: data.body || 'No release notes provided.',
                 downloadUrl: data.html_url || `https://github.com/${repo}/releases`,
@@ -840,8 +840,8 @@ export function setupBrowserApiShim() {
           success: true,
           data: {
             hasUpdate: false,
-            currentVersion: '1.3.0',
-            latestVersion: '1.3.0 (Latest)',
+            currentVersion: '1.4.0',
+            latestVersion: '1.4.0 (Latest)',
             message: 'You are using the latest version of Cheque Management System.',
             downloadUrl: `https://github.com/${repo}/releases`
           }
@@ -857,7 +857,7 @@ export function setupBrowserApiShim() {
     },
 
     app: {
-      getInfo: async () => ({ name: 'Cheque Printing & Management System', version: '1.3.0' }),
+      getInfo: async () => ({ name: 'Cheque Printing & Management System', version: '1.4.0' }),
       minimize: () => {},
       maximize: () => {},
       close: () => {}

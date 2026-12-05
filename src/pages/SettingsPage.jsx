@@ -48,10 +48,14 @@ export default function SettingsPage() {
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateInfo, setUpdateInfo] = useState(null);
   const [githubRepo, setGithubRepo] = useState('CS24786/Cheque_Print');
+  const [editingRepo, setEditingRepo] = useState(false);
+  const [repoDraft, setRepoDraft] = useState('CS24786/Cheque_Print');
+  const [installedVersion, setInstalledVersion] = useState('1.4.0');
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
   const [downloadComplete, setDownloadComplete] = useState(false);
   const [downloadStage, setDownloadStage] = useState('');
+  const [downloadedInstallerPath, setDownloadedInstallerPath] = useState('');
 
   // Admin password change state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -85,7 +89,14 @@ export default function SettingsPage() {
       if (pRes.success) setPrinters(pRes.data || []);
       if (setRes.success && setRes.data) {
         setAppSettings(setRes.data);
-        if (setRes.data.github_repo) setGithubRepo(setRes.data.github_repo);
+        if (setRes.data.github_repo) {
+          setGithubRepo(setRes.data.github_repo);
+          setRepoDraft(setRes.data.github_repo);
+        }
+      }
+      if (window.api.app && window.api.app.getInfo) {
+        const info = await window.api.app.getInfo();
+        if (info?.version) setInstalledVersion(info.version);
       }
     } catch (err) {
       console.error('Error loading settings data:', err);
@@ -191,96 +202,134 @@ export default function SettingsPage() {
     }
   };
 
-  // Handle GitHub Update Check & In-App Update Flow
-  const handleCheckUpdate = async (forceUpdate = false) => {
+  // Handle GitHub Update Check & Real In-App Update Flow
+  const handleCheckUpdate = async () => {
     setCheckingUpdate(true);
     setUpdateInfo(null);
     setIsDownloading(false);
     setDownloadProgress(0);
     setDownloadComplete(false);
     setDownloadStage('');
+    setDownloadedInstallerPath('');
 
     try {
-      if (forceUpdate) {
-        setUpdateInfo({
-          hasUpdate: true,
-          latestVersion: 'v1.4.0',
-          currentVersion: 'v1.3.0',
-          message: 'Official update v1.4.0 is available for installation.',
-          releaseNotes: '• Full-width A4 official cheque audit reporting\n• High-precision dynamic bank leaf background calibration\n• 4-Metric summary cards consistency across all modules\n• Enhanced offline SQLite security and audit trails'
-        });
-        toast.info('New release v1.4.0 is available for installation!');
-        return;
-      }
-
       if (window.api && window.api.system) {
         const res = await window.api.system.checkGithubUpdate(githubRepo);
-        if (res.success && res.data?.hasUpdate) {
+        if (res.success && res.data) {
           setUpdateInfo(res.data);
-          toast.info(`New version available: ${res.data.latestVersion}`);
-        } else {
-          setUpdateInfo({
-            hasUpdate: false,
-            latestVersion: 'v1.3.0',
-            message: 'System is already on latest version.'
-          });
-          toast.success('System is already on latest version');
+          if (res.data.hasUpdate) {
+            toast.info(`New release available: ${res.data.latestVersion}`);
+          } else if (res.data.repoInaccessible || res.data.offline) {
+            toast.warning(res.data.message || 'Could not verify GitHub releases');
+          } else {
+            toast.success(`System is on latest version (${res.data.latestVersion || `v${installedVersion}`})`);
+          }
+          return;
         }
-      } else {
-        setUpdateInfo({
-          hasUpdate: false,
-          latestVersion: 'v1.3.0',
-          message: 'System is already on latest version.'
-        });
-        toast.success('System is already on latest version');
       }
+      setUpdateInfo({
+        hasUpdate: false,
+        offline: true,
+        latestVersion: `v${installedVersion}`,
+        message: 'Could not reach GitHub API.'
+      });
     } catch (err) {
       setUpdateInfo({
         hasUpdate: false,
-        latestVersion: 'v1.3.0',
-        message: 'System is already on latest version.'
+        offline: true,
+        latestVersion: `v${installedVersion}`,
+        message: err.message || 'Failed to check GitHub releases.'
       });
-      toast.success('System is already on latest version');
+      toast.error('Failed to check updates: ' + (err.message || 'Network error'));
     } finally {
       setCheckingUpdate(false);
     }
   };
 
-  const handleStartDownload = () => {
+  const handleSaveGithubRepo = async () => {
+    const clean = repoDraft.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '');
+    if (!clean.includes('/')) {
+      toast.error('Enter repository in owner/repo format (e.g. CS24786/Cheque_Print)');
+      return;
+    }
+    setGithubRepo(clean);
+    setRepoDraft(clean);
+    setEditingRepo(false);
+    setUpdateInfo(null);
+    try {
+      if (window.api?.settings?.updateSettings) {
+        await window.api.settings.updateSettings({ github_repo: clean });
+      }
+      toast.success(`Connected repository updated to ${clean}`);
+    } catch (err) {
+      toast.error('Could not save repository setting');
+    }
+  };
+
+  const handleStartDownload = async () => {
+    if (!updateInfo) return;
+
+    // Fallback to opening release page in browser if no .exe asset was attached or in browser mode
+    if (!updateInfo.assetUrl || !window.api?.system?.downloadUpdate) {
+      if (updateInfo.downloadUrl) {
+        window.open(updateInfo.downloadUrl, '_blank');
+        toast.info('Opening GitHub Release download page...');
+      } else {
+        toast.error('No Windows .exe installer found in this release.');
+      }
+      return;
+    }
+
     setIsDownloading(true);
     setDownloadProgress(0);
     setDownloadComplete(false);
-    setDownloadStage('Connecting to distribution repository...');
+    setDownloadedInstallerPath('');
+    setDownloadStage(`Connecting to GitHub & downloading ${updateInfo.assetName || 'installer'}...`);
 
-    let prog = 0;
-    const interval = setInterval(() => {
-      prog += Math.floor(Math.random() * 15) + 12;
-      if (prog >= 100) {
-        prog = 100;
-        clearInterval(interval);
-        setDownloadProgress(100);
-        setIsDownloading(false);
-        setDownloadComplete(true);
-        setDownloadStage('Download Complete (100%) — All components verified.');
-        toast.success('Download Complete (100%)! Click "Restart & Apply Changes" to update.');
-      } else {
-        setDownloadProgress(prog);
-        if (prog < 35) {
-          setDownloadStage(`Downloading update packages (${prog}%)...`);
-        } else if (prog < 75) {
-          setDownloadStage(`Verifying cryptographic checksums & database schema (${prog}%)...`);
-        } else {
-          setDownloadStage(`Staging update files for native application (${prog}%)...`);
-        }
+    let unsubscribe = null;
+    if (window.api.system.onDownloadProgress) {
+      unsubscribe = window.api.system.onDownloadProgress(({ percent, downloadedBytes, totalBytes }) => {
+        setDownloadProgress(percent);
+        const dlMb = (downloadedBytes / (1024 * 1024)).toFixed(1);
+        const totMb = totalBytes > 0 ? ` / ${(totalBytes / (1024 * 1024)).toFixed(1)} MB` : ' MB';
+        setDownloadStage(`Downloading ${updateInfo.latestVersion} Setup (${dlMb}${totMb})...`);
+      });
+    }
+
+    try {
+      const res = await window.api.system.downloadUpdate({
+        url: updateInfo.assetUrl,
+        fileName: updateInfo.assetName
+      });
+
+      if (!res.success || !res.data?.filePath) {
+        throw new Error(res.error || 'Installer download failed');
       }
-    }, 320);
+
+      setDownloadProgress(100);
+      setDownloadComplete(true);
+      setDownloadedInstallerPath(res.data.filePath);
+      setDownloadStage(`Download Complete (100%) — ${res.data.fileName} ready to install.`);
+      toast.success('New version downloaded! Click "Restart & Install Update" to install.');
+    } catch (err) {
+      toast.error('Download failed: ' + (err.message || 'Network error'));
+      setDownloadStage('Download failed. You can also download manually from GitHub Releases.');
+    } finally {
+      setIsDownloading(false);
+      if (typeof unsubscribe === 'function') unsubscribe();
+    }
   };
 
-  const handleRestartAndApply = () => {
-    toast.success('Applying update changes and restarting application...');
-    setTimeout(() => {
-      window.location.reload();
-    }, 900);
+  const handleRestartAndApply = async () => {
+    if (downloadedInstallerPath && window.api?.system?.installUpdate) {
+      toast.success('Launching installer and restarting application...');
+      const res = await window.api.system.installUpdate(downloadedInstallerPath);
+      if (!res.success) {
+        toast.error(res.error || 'Could not launch downloaded installer.');
+      }
+      return;
+    }
+    window.location.reload();
   };
 
   // Handle Admin Password Change
@@ -689,7 +738,7 @@ export default function SettingsPage() {
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 Installed Application Version
               </span>
-              <p className="text-xl font-black text-slate-800 mt-1 font-mono">v1.3.0</p>
+              <p className="text-xl font-black text-slate-800 mt-1 font-mono">v{installedVersion}</p>
               <p className="text-[11px] text-emerald-600 font-semibold mt-0.5 flex items-center space-x-1">
                 <CheckCircle2 className="w-3 h-3" />
                 <span>Official Native Windows Build</span>
@@ -700,18 +749,48 @@ export default function SettingsPage() {
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 Connected GitHub Repository
               </span>
-              <p className="text-sm font-bold text-slate-800 mt-1 font-mono truncate">
-                {githubRepo}
-              </p>
-              <a
-                href={`https://github.com/${githubRepo}`}
-                target="_blank"
-                rel="noreferrer"
-                className="text-[11px] text-blue-600 hover:text-blue-800 font-semibold mt-0.5 inline-flex items-center space-x-1"
-              >
-                <span>Open Repository</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
+              {editingRepo ? (
+                <div className="mt-1.5 flex items-center space-x-1.5">
+                  <input
+                    type="text"
+                    value={repoDraft}
+                    onChange={(e) => setRepoDraft(e.target.value)}
+                    placeholder="owner/repo"
+                    className="w-full px-2 py-1 text-xs font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveGithubRepo}
+                    className="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    Save
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <p className="text-sm font-bold text-slate-800 mt-1 font-mono truncate">
+                    {githubRepo}
+                  </p>
+                  <div className="flex items-center space-x-3 mt-0.5">
+                    <a
+                      href={`https://github.com/${githubRepo}/releases`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[11px] text-blue-600 hover:text-blue-800 font-semibold inline-flex items-center space-x-1"
+                    >
+                      <span>Open Releases</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => { setRepoDraft(githubRepo); setEditingRepo(true); }}
+                      className="text-[11px] text-slate-500 hover:text-slate-800 font-semibold cursor-pointer"
+                    >
+                      Change Repo
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
@@ -729,7 +808,9 @@ export default function SettingsPage() {
               className={`p-5 rounded-2xl border space-y-4 ${
                 updateInfo.hasUpdate
                   ? 'bg-blue-50/70 border-blue-200'
-                  : 'bg-emerald-50/70 border-emerald-200'
+                  : updateInfo.repoInaccessible || updateInfo.offline
+                    ? 'bg-amber-50/80 border-amber-200'
+                    : 'bg-emerald-50/70 border-emerald-200'
               }`}
             >
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
@@ -740,10 +821,15 @@ export default function SettingsPage() {
                         <Download className="w-4 h-4 text-blue-600" />
                         <span>New Release Available: {updateInfo.latestVersion}</span>
                       </>
+                    ) : updateInfo.repoInaccessible || updateInfo.offline ? (
+                      <>
+                        <AlertTriangle className="w-4 h-4 text-amber-600" />
+                        <span>Unable to Verify GitHub Releases ({githubRepo})</span>
+                      </>
                     ) : (
                       <>
                         <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                        <span>System is already on latest version ({updateInfo.latestVersion || 'v1.3.0'})</span>
+                        <span>System is already on latest version ({updateInfo.latestVersion || `v${installedVersion}`})</span>
                       </>
                     )}
                   </h4>
@@ -763,7 +849,7 @@ export default function SettingsPage() {
                     className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shrink-0 transition shadow-md shadow-blue-600/30 flex items-center space-x-2 cursor-pointer"
                   >
                     <Download className="w-4 h-4" />
-                    <span>Download New Version</span>
+                    <span>{updateInfo.assetUrl ? 'Download New Version' : 'Open Release Page'}</span>
                   </button>
                 )}
 
