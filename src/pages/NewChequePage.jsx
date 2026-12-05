@@ -48,7 +48,6 @@ export default function NewChequePage() {
   // Form State
   const [selectedBankId, setSelectedBankId] = useState('');
   const [selectedAccountId, setSelectedAccountId] = useState('');
-  const [chequeNumber, setChequeNumber] = useState('');
   const [chequeDate, setChequeDate] = useState(new Date().toISOString().split('T')[0]);
   const [paymentType, setPaymentType] = useState('Party'); // 'Party' | 'Cash' | 'Self'
   const [selectedSupplierId, setSelectedSupplierId] = useState('');
@@ -62,8 +61,6 @@ export default function NewChequePage() {
   const [isAddSupplierOpen, setIsAddSupplierOpen] = useState(false);
 
   // Status & Validation states
-  const [isDuplicateNumber, setIsDuplicateNumber] = useState(false);
-  const [checkingNumber, setCheckingNumber] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [testPrinting, setTestPrinting] = useState(false);
 
@@ -155,32 +152,6 @@ export default function NewChequePage() {
     }
   }, [paymentType, selectedSupplierId, activeAccount, suppliers]);
 
-  // Check duplicate cheque number
-  useEffect(() => {
-    if (!chequeNumber.trim() || !selectedAccountId) {
-      setIsDuplicateNumber(false);
-      return;
-    }
-
-    const timer = setTimeout(async () => {
-      setCheckingNumber(true);
-      try {
-        if (window.api) {
-          const res = await window.api.cheques.validateNumber(selectedAccountId, chequeNumber.trim());
-          if (res.success) {
-            setIsDuplicateNumber(res.data.isDuplicate);
-          }
-        }
-      } catch (err) {
-        console.error('Duplicate validation error:', err);
-      } finally {
-        setCheckingNumber(false);
-      }
-    }, 350);
-
-    return () => clearTimeout(timer);
-  }, [chequeNumber, selectedAccountId]);
-
   // Amount in Words calculation (Pakistani Numbering System: Thousand, Lakh, Crore)
   const numericAmount = parseFloat(amountStr) || 0;
   const amountWords = numericAmount > 0 ? amountToPakistaniWords(numericAmount) : '';
@@ -202,7 +173,7 @@ export default function NewChequePage() {
 
     const parseResult = chequeFormSchema.safeParse({
       accountId: selectedAccountId,
-      chequeNumber: chequeNumber || '',
+      chequeNumber: '',
       chequeDate,
       paymentType,
       payeeName,
@@ -227,7 +198,7 @@ export default function NewChequePage() {
     try {
       const chequePayload = {
         account_id: parseInt(selectedAccountId, 10),
-        cheque_number: chequeNumber.trim(),
+        cheque_number: '',
         cheque_date: chequeDate,
         payment_type: paymentType,
         payee_name: payeeName.trim(),
@@ -238,21 +209,21 @@ export default function NewChequePage() {
         remarks: remarks.trim() || null
       };
 
-      toast.info('Sending cheque data to physical printer...');
+      toast.info('Saving record and sending to printer...');
       const res = await window.api.cheques.createAndPrint(chequePayload);
 
       if (!res.success) {
-        throw new Error(res.error || 'Failed to issue and print cheque');
+        throw new Error(res.error || 'Failed to save and print cheque');
       }
 
-      if (res.data.printResult && !res.data.printResult.success) {
-        toast.warning(`Cheque recorded but printer reported: ${res.data.printResult.error}`);
+      const refNum = res.data?.cheque?.cheque_number || 'Recorded';
+      if (res.data?.printResult && !res.data.printResult.success) {
+        toast.warning(`Saved in Cheque History (${refNum}) — ${res.data.printResult.error}`);
       } else {
-        toast.success(`Cheque #${chequeNumber.trim()} issued and sent to physical printer!`);
+        toast.success(`Cheque (${refNum}) printed and saved to Cheque History!`);
       }
 
       // Reset form fields
-      setChequeNumber('');
       setAmountStr('');
       setDescription('');
       setRemarks('');
@@ -295,7 +266,6 @@ export default function NewChequePage() {
   };
 
   const handleResetForm = () => {
-    setChequeNumber('');
     setAmountStr('');
     setDescription('');
     setRemarks('');
@@ -736,11 +706,11 @@ export default function NewChequePage() {
           <button
             type="button"
             onClick={handlePrintSubmit}
-            disabled={submitting || isDuplicateNumber || !numericAmount || !chequeNumber.trim()}
+            disabled={submitting}
             className="w-full sm:w-80 py-3.5 px-6 rounded-xl bg-[#0f2342] hover:bg-[#162f54] text-white font-bold text-sm shadow-md shadow-[#0f2342]/30 flex items-center justify-center space-x-2 transition disabled:opacity-50 cursor-pointer"
           >
             <Printer className="w-5 h-5 text-blue-300" />
-            <span>{submitting ? 'Printing Leaf...' : 'Print Physical Cheque'}</span>
+            <span>{submitting ? 'Printing & Saving...' : 'Print Physical Cheque'}</span>
           </button>
         </div>
       </div>

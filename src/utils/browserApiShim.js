@@ -683,9 +683,19 @@ export function setupBrowserApiShim() {
       },
       createAndPrint: async (chequeData) => {
         const cheques = getItem('cheques', []);
+        const accounts = getItem('bank_accounts', []);
+        const banks = getItem('banks', []);
+        const acc = accounts.find((a) => a.id === parseInt(chequeData.account_id, 10));
+        const bank = acc ? banks.find((b) => b.id === acc.bank_id) : null;
+        const nextId = cheques.reduce((max, c) => Math.max(max, c.id || 0), 0) + 1;
+        const autoNum = (chequeData.cheque_number || '').trim() || `CHQ-${String(nextId).padStart(4, '0')}`;
         const newCheque = {
           ...chequeData,
-          id: cheques.length + 1,
+          id: nextId,
+          cheque_number: autoNum,
+          bank_name: bank?.name || 'Bank',
+          account_title: acc?.account_title || 'Account',
+          account_number: acc?.account_number || '',
           status: 'Issued',
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()

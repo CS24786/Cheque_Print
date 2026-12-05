@@ -465,7 +465,7 @@ export default function DashboardPage() {
               <thead>
                 <tr className="bg-slate-50/70 border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                   <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4">Cheque #</th>
+                  <th className="py-3 px-4">Ref #</th>
                   <th className="py-3 px-4">Bank & Account</th>
                   <th className="py-3 px-4">Payee / Supplier</th>
                   <th className="py-3 px-4">Type</th>

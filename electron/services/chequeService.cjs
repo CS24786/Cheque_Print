@@ -124,19 +124,17 @@ function saveChequeRecord(chequeData) {
   const db = getDatabase();
   const now = new Date().toISOString();
 
-  // If cheque number is not provided, auto-generate sequential or next number
+  // If cheque number is not provided, auto-generate clean system reference number (CHQ-0001, CHQ-0002...)
   let finalChequeNumber = (chequeData.cheque_number || '').trim();
   if (!finalChequeNumber) {
-    const last = db.prepare('SELECT cheque_number FROM cheques WHERE account_id = ? ORDER BY id DESC LIMIT 1').get(chequeData.account_id);
-    if (last && /^\d+$/.test(last.cheque_number)) {
-      try {
-        finalChequeNumber = (BigInt(last.cheque_number) + 1n).toString();
-      } catch {
-        finalChequeNumber = String(Date.now()).slice(-8);
-      }
-    } else {
-      finalChequeNumber = '100001';
+    const row = db.prepare('SELECT COALESCE(MAX(id), 0) as maxId FROM cheques').get();
+    let seq = (row?.maxId || 0) + 1;
+    let candidate = `CHQ-${String(seq).padStart(4, '0')}`;
+    while (validateChequeNumber(chequeData.account_id, candidate).isDuplicate) {
+      seq += 1;
+      candidate = `CHQ-${String(seq).padStart(4, '0')}`;
     }
+    finalChequeNumber = candidate;
   }
 
   // Validate duplicate

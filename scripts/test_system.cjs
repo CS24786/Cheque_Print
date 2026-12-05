@@ -152,6 +152,20 @@ async function runTests() {
   assert.strictEqual(dupCheck2.isDuplicate, true, 'Cheque number must now be detected as duplicate');
   console.log(' Duplicate prevention verified for account and cheque leaf number');
 
+  // Verify automatic system-generated number when cheque_number is blank
+  const autoCheque = chequeService.saveChequeRecord({
+    account_id: bopAccount.id,
+    cheque_number: '',
+    cheque_date: new Date().toISOString().split('T')[0],
+    payment_type: 'Cash',
+    payee_name: 'Cash',
+    amount_paisa: 5000000,
+    amount_in_words: 'Fifty Thousand Rupees Only',
+    status: 'Pending'
+  });
+  assert(autoCheque && /^CHQ-\d{4,}$/.test(autoCheque.cheque_number), 'Auto-generated Ref # must follow CHQ-xxxx format');
+  console.log(` Auto-generated Ref # verified: ${autoCheque.cheque_number}`);
+
   // 7. Dashboard Aggregation & Monthly/Bank Analytics
   console.log('\n[TEST 7] Testing Dashboard SQLite Analytics Queries...');
   const dashboardStats = dashboardService.getDashboardStats();

@@ -370,7 +370,7 @@ export default function ChequeHistoryPage() {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-100 text-slate-700 uppercase tracking-wider font-bold border-b border-slate-200">
               <tr>
-                <th className="py-3.5 px-4 text-[11px]">Cheque #</th>
+                <th className="py-3.5 px-4 text-[11px]">Ref #</th>
                 <th className="py-3.5 px-4 text-[11px]">Bank & Account</th>
                 <th className="py-3.5 px-4 text-[11px]">Payee / Party</th>
                 <th className="py-3.5 px-4 text-[11px]">Type</th>
@@ -389,7 +389,7 @@ export default function ChequeHistoryPage() {
                 paginatedCheques.map((c) => (
                   <tr key={c.id} className="hover:bg-slate-50/80 transition">
                     <td className="py-3.5 px-4 font-mono font-bold text-slate-900">
-                      #{c.cheque_number}
+                      {c.cheque_number}
                     </td>
                     <td className="py-3.5 px-4">
                       <p className="font-semibold text-slate-800">{c.bank_name}</p>

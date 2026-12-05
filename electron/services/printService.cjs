@@ -244,36 +244,62 @@ async function printChequeDocument({ html, printerName, widthMm, heightMm, isSil
 
       printWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
 
-      printWin.webContents.once('did-finish-load', () => {
-        // 1 mm = 1000 microns for Electron pageSize
-        const printOptions = {
-          silent: isSilent && !!printerName,
-          printBackground: true,
-          margins: {
-            marginType: 'none'
-          },
-          pageSize: {
-            width: Math.round(widthMm * 1000),
-            height: Math.round(heightMm * 1000)
+      printWin.webContents.once('did-finish-load', async () => {
+        try {
+          const printers = await printWin.webContents.getPrintersAsync().catch(() => []);
+          if (!printers || printers.length === 0) {
+            try { printWin.close(); } catch (e) {}
+            printWin = null;
+            resolve({ success: false, noPrinter: true, error: 'No printer connected on this system.' });
+            return;
           }
-        };
 
-        if (printerName) {
-          printOptions.deviceName = printerName;
-        }
+          const hasConfiguredPrinter = printerName && printers.some((p) => p.name === printerName);
+          const baseOptions = {
+            silent: isSilent && hasConfiguredPrinter,
+            printBackground: true,
+            margins: {
+              marginType: 'none'
+            }
+          };
 
-        printWin.webContents.print(printOptions, (success, failureReason) => {
-          try {
-            printWin.close();
-          } catch (e) {}
+          if (hasConfiguredPrinter) {
+            baseOptions.deviceName = printerName;
+          }
+
+          const withPageSize = (widthMm > 0 && heightMm > 0)
+            ? {
+                ...baseOptions,
+                pageSize: {
+                  width: Math.round(widthMm * 1000),
+                  height: Math.round(heightMm * 1000)
+                }
+              }
+            : baseOptions;
+
+          const runPrint = (options, allowRetryWithoutPageSize) => {
+            printWin.webContents.print(options, (success, failureReason) => {
+              if (!success && allowRetryWithoutPageSize && options.pageSize && failureReason && failureReason !== 'cancelled') {
+                runPrint(baseOptions, false);
+                return;
+              }
+              try { printWin.close(); } catch (e) {}
+              printWin = null;
+
+              if (success) {
+                resolve({ success: true });
+              } else {
+                resolve({ success: false, error: failureReason || 'Printing was cancelled or failed.' });
+              }
+            });
+          };
+
+          setTimeout(() => runPrint(withPageSize, true), 150);
+        } catch (err) {
+          try { printWin.close(); } catch (e) {}
           printWin = null;
-
-          if (success) {
-            resolve({ success: true });
-          } else {
-            resolve({ success: false, error: failureReason || 'Printing was cancelled or failed.' });
-          }
-        });
+          resolve({ success: false, error: err.message || 'Printer initialization failed.' });
+        }
       });
 
       printWin.webContents.on('did-fail-load', (e, code, desc) => {
@@ -298,11 +324,26 @@ async function printCheque(chequeId, isReprint = false, reprintReason = null) {
     throw new Error('Cheque record not found.');
   }
 
-  // Get template for account
-  const template = getTemplateByAccount(cheque.account_id);
-  if (!template) {
-    throw new Error('No printing template configured for this bank account.');
-  }
+  // Get template for account, or fall back to standard cheque dimensions so printing/saving always works
+  const template = getTemplateByAccount(cheque.account_id) || {
+    width_mm: 195,
+    height_mm: 90,
+    date_x: 144,
+    date_y: 11.5,
+    date_font_size: 16,
+    payee_x: 32,
+    payee_y: 24.5,
+    payee_font_size: 13.5,
+    payee_max_width: 140,
+    amount_words_x: 40,
+    amount_words_y: 35,
+    amount_words_font_size: 12.5,
+    amount_words_max_width: 145,
+    amount_digits_x: 144,
+    amount_digits_y: 42,
+    amount_digits_font_size: 14.5,
+    font_family: 'Arial'
+  };
 
   const html = generateChequePrintHtml(cheque, template);
   const printerName = template.printer_name || null;

@@ -295,7 +295,7 @@ export default function ChequeReportModal({
               <thead>
                 <tr className="bg-slate-100 border-b border-slate-300 text-[10px] font-bold text-slate-700 uppercase tracking-wider">
                   <th className="py-2.5 px-3 w-10 text-center">#</th>
-                  <th className="py-2.5 px-3">Cheque #</th>
+                  <th className="py-2.5 px-3">Ref #</th>
                   <th className="py-2.5 px-3">Date</th>
                   <th className="py-2.5 px-3">Bank & Account</th>
                   <th className="py-2.5 px-3">Payee / Supplier</th>
