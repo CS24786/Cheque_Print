@@ -760,7 +760,7 @@ export function setupBrowserApiShim() {
           backup_retention_days: '30',
           business_name: 'Al-Madina Traders Wholesale Distribution',
           github_repo: 'CS24786/Cheque_Print',
-          app_version: '1.4.0'
+          app_version: '1.5.0'
         }
       }),
       updateSettings: async (payload) => ({ success: true, data: payload })
@@ -838,8 +838,8 @@ export function setupBrowserApiShim() {
             }
           }
           if (release) {
-            const tag = release.tag_name || 'v1.4.0';
-            const isNewer = compareVer(tag, '1.4.0') > 0;
+            const tag = release.tag_name || 'v1.5.0';
+            const isNewer = compareVer(tag, '1.5.0') > 0;
             const exeAsset = Array.isArray(release.assets)
               ? release.assets.find((a) => a.name && a.name.toLowerCase().endsWith('.exe'))
               : null;
@@ -847,7 +847,7 @@ export function setupBrowserApiShim() {
               success: true,
               data: {
                 hasUpdate: isNewer,
-                currentVersion: '1.4.0',
+                currentVersion: '1.5.0',
                 latestVersion: tag,
                 releaseName: release.name || tag,
                 releaseNotes: release.body || 'New release build available on GitHub.',
@@ -867,8 +867,8 @@ export function setupBrowserApiShim() {
             data: {
               hasUpdate: false,
               repoInaccessible: true,
-              currentVersion: '1.4.0',
-              latestVersion: 'v1.4.0',
+              currentVersion: '1.5.0',
+              latestVersion: 'v1.5.0',
               message:
                 'Could not fetch public releases from this GitHub repository (404). Ensure the repository is Public and a Release with an .exe installer is published.',
               downloadUrl: `https://github.com/${targetRepo}/releases`
@@ -880,8 +880,8 @@ export function setupBrowserApiShim() {
             data: {
               hasUpdate: false,
               offline: true,
-              currentVersion: '1.4.0',
-              latestVersion: 'v1.4.0',
+              currentVersion: '1.5.0',
+              latestVersion: 'v1.5.0',
               message: 'Could not connect to GitHub (Offline Mode).',
               downloadUrl: `https://github.com/${targetRepo}/releases`
             }
@@ -898,7 +898,7 @@ export function setupBrowserApiShim() {
     },
 
     app: {
-      getInfo: async () => ({ name: 'Cheque Printing & Management System', version: '1.4.0' }),
+      getInfo: async () => ({ name: 'Cheque Printing & Management System', version: '1.5.0' }),
       minimize: () => {},
       maximize: () => {},
       close: () => {}

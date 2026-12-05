@@ -63,6 +63,69 @@ function fetchGithubJson(apiPath) {
   });
 }
 
+function fetchGithubWeb(webPath) {
+  return new Promise((resolve) => {
+    const req = https.get(
+      {
+        hostname: 'github.com',
+        path: webPath,
+        headers: {
+          'User-Agent': `Cheque-Print-Desktop-App/${APP_VERSION}`
+        },
+        timeout: 6000
+      },
+      (res) => {
+        let body = '';
+        res.on('data', (chunk) => { body += chunk; });
+        res.on('end', () => resolve({ statusCode: res.statusCode, headers: res.headers, body }));
+      }
+    );
+    req.on('error', (err) => resolve({ statusCode: 0, error: err.message }));
+    req.on('timeout', () => {
+      req.destroy();
+      resolve({ statusCode: 0, error: 'Connection timed out' });
+    });
+  });
+}
+
+async function checkGithubReleaseViaWeb(targetRepo) {
+  const redirRes = await fetchGithubWeb(`/${targetRepo}/releases/latest`);
+  if (redirRes.statusCode !== 302 && redirRes.statusCode !== 301) {
+    return null;
+  }
+  const loc = redirRes.headers?.location || '';
+  const match = loc.match(/\/releases\/tag\/([^/?#]+)/);
+  if (!match) return null;
+  const tag = decodeURIComponent(match[1]);
+
+  let assetUrl = null;
+  let assetName = null;
+  const assetsRes = await fetchGithubWeb(`/${targetRepo}/releases/expanded_assets/${encodeURIComponent(tag)}`);
+  if (assetsRes.statusCode === 200 && assetsRes.body) {
+    const hrefMatch = assetsRes.body.match(/href="([^"]*\/releases\/download\/[^"]+\.exe)"/i);
+    if (hrefMatch) {
+      assetUrl = `https://github.com${hrefMatch[1]}`;
+      assetName = decodeURIComponent(hrefMatch[1].split('/').pop());
+    }
+  }
+
+  const isNewer = compareSemver(tag, APP_VERSION) > 0;
+  return {
+    hasUpdate: isNewer,
+    currentVersion: APP_VERSION,
+    latestVersion: tag,
+    releaseName: `Release ${tag}`,
+    releaseNotes: `Official GitHub Release ${tag}`,
+    downloadUrl: `https://github.com/${targetRepo}/releases/tag/${encodeURIComponent(tag)}`,
+    assetUrl,
+    assetName,
+    assetSize: 0,
+    message: isNewer
+      ? `New release ${tag} is ready to download and install.`
+      : `System is running the latest official release (${tag}).`
+  };
+}
+
 async function checkGithubRelease(repo = 'CS24786/Cheque_Print') {
   const targetRepo = (repo || 'CS24786/Cheque_Print').trim();
   const latestRes = await fetchGithubJson(`/repos/${targetRepo}/releases/latest`);
@@ -88,7 +151,17 @@ async function checkGithubRelease(repo = 'CS24786/Cheque_Print') {
     }
   }
 
+  // Fallback to GitHub web releases redirect if API rate-limited (403/429)
+  if (!release && (latestRes.statusCode === 403 || latestRes.statusCode === 429)) {
+    const webResult = await checkGithubReleaseViaWeb(targetRepo);
+    if (webResult) return webResult;
+  }
+
   if (!release) {
+    // Try web redirect once in case API failed transiently
+    const webResult = await checkGithubReleaseViaWeb(targetRepo);
+    if (webResult) return webResult;
+
     return {
       hasUpdate: false,
       repoInaccessible: true,
@@ -316,9 +389,11 @@ function registerIpcHandlers(mainWindow) {
     if (!resolved.startsWith(tempDir) || !resolved.toLowerCase().endsWith('.exe') || !fs.existsSync(resolved)) {
       throw new Error('Downloaded installer file not found.');
     }
-    const child = spawn(resolved, [], { detached: true, stdio: 'ignore' });
+    // Wait 2 seconds after app.quit() so Electron closes SQLite and releases app.asar locks cleanly before installer runs
+    const cmdArgs = ['/c', `timeout /t 2 /nobreak >nul & start "" "${resolved}"`];
+    const child = spawn('cmd.exe', cmdArgs, { detached: true, stdio: 'ignore', windowsHide: true });
     child.unref();
-    setTimeout(() => app.quit(), 400);
+    setTimeout(() => app.quit(), 250);
     return { launched: true };
   }));
 
