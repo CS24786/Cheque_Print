@@ -389,9 +389,9 @@ function registerIpcHandlers(mainWindow) {
     if (!resolved.startsWith(tempDir) || !resolved.toLowerCase().endsWith('.exe') || !fs.existsSync(resolved)) {
       throw new Error('Downloaded installer file not found.');
     }
-    // Wait 2 seconds after app.quit() so Electron closes SQLite and releases app.asar locks cleanly before installer runs
+    // Wait ~3 seconds after app.quit() (ping avoids timeout.exe's "input redirection not supported" failure under stdio:ignore)
     const launcherPath = path.join(tempDir, 'cheque_update_launcher.cmd');
-    fs.writeFileSync(launcherPath, `@echo off\r\ntimeout /t 2 /nobreak >nul\r\nstart "" "${resolved}"\r\n`, 'utf8');
+    fs.writeFileSync(launcherPath, `@echo off\r\nping -n 4 127.0.0.1 >nul\r\nstart "" "${resolved}"\r\n`, 'utf8');
     const child = spawn('cmd.exe', ['/c', launcherPath], { detached: true, stdio: 'ignore', windowsHide: true });
     child.unref();
     setTimeout(() => app.quit(), 250);
