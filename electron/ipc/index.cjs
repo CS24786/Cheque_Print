@@ -14,11 +14,23 @@ const backupService = require('../services/backupService.cjs');
 const settingsService = require('../services/settingsService.cjs');
 const { loadSampleFmcgData, resetDatabaseToZero } = require('../db/database.cjs');
 
-let APP_VERSION = '1.4.0';
+let APP_VERSION = '1.5.0';
 try {
   const pkg = require('../../package.json');
   if (pkg?.version) APP_VERSION = pkg.version;
 } catch {}
+
+function wrapHandler(fn) {
+  return async (event, ...args) => {
+    try {
+      const data = await fn(event, ...args);
+      return { success: true, data };
+    } catch (err) {
+      console.error('[IPC Error]', err);
+      return { success: false, error: err.message || 'An unexpected error occurred.' };
+    }
+  };
+}
 
 function compareSemver(a = '0.0.0', b = '0.0.0') {
   const cleanA = String(a).replace(/^v/i, '').split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
@@ -104,8 +116,9 @@ async function checkGithubReleaseViaWeb(targetRepo) {
   if (assetsRes.statusCode === 200 && assetsRes.body) {
     const hrefMatch = assetsRes.body.match(/href="([^"]*\/releases\/download\/[^"]+\.exe)"/i);
     if (hrefMatch) {
-      assetUrl = `https://github.com${hrefMatch[1]}`;
-      assetName = decodeURIComponent(hrefMatch[1].split('/').pop());
+      const rawHref = hrefMatch[1];
+      assetUrl = rawHref.startsWith('http') ? rawHref : `https://github.com${rawHref}`;
+      assetName = decodeURIComponent(rawHref.split('/').pop());
     }
   }
 
@@ -389,10 +402,20 @@ function registerIpcHandlers(mainWindow) {
     if (!resolved.startsWith(tempDir) || !resolved.toLowerCase().endsWith('.exe') || !fs.existsSync(resolved)) {
       throw new Error('Downloaded installer file not found.');
     }
-    // Wait ~3 seconds after app.quit() (ping avoids timeout.exe's "input redirection not supported" failure under stdio:ignore)
-    const launcherPath = path.join(tempDir, 'cheque_update_launcher.cmd');
-    fs.writeFileSync(launcherPath, `@echo off\r\nping -n 4 127.0.0.1 >nul\r\nstart "" "${resolved}"\r\n`, 'utf8');
-    const child = spawn('cmd.exe', ['/c', launcherPath], { detached: true, stdio: 'ignore', windowsHide: true });
+    // Wait until current Electron process exits cleanly so SQLite & app.asar locks are released before NSIS setup starts
+    const launcherPath = path.join(tempDir, 'cheque_update_launcher.ps1');
+    const escapedExe = resolved.replace(/'/g, "''");
+    const psScript = [
+      `Wait-Process -Id ${process.pid} -Timeout 15 -ErrorAction SilentlyContinue`,
+      'Start-Sleep -Milliseconds 500',
+      `Start-Process -FilePath '${escapedExe}'`
+    ].join('\r\n');
+    fs.writeFileSync(launcherPath, psScript, 'utf8');
+    const child = spawn(
+      'powershell.exe',
+      ['-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', launcherPath],
+      { detached: true, stdio: 'ignore', windowsHide: true }
+    );
     child.unref();
     setTimeout(() => app.quit(), 250);
     return { launched: true };

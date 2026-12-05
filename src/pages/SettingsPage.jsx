@@ -321,15 +321,15 @@ export default function SettingsPage() {
   };
 
   const handleRestartAndApply = async () => {
-    if (downloadedInstallerPath && window.api?.system?.installUpdate) {
-      toast.success('Launching installer and restarting application...');
-      const res = await window.api.system.installUpdate(downloadedInstallerPath);
-      if (!res.success) {
-        toast.error(res.error || 'Could not launch downloaded installer.');
-      }
+    if (!downloadedInstallerPath || !window.api?.system?.installUpdate) {
+      toast.error('Downloaded installer not found. Please download the update again from GitHub Releases.');
       return;
     }
-    window.location.reload();
+    toast.success('Closing application and launching Windows setup installer...');
+    const res = await window.api.system.installUpdate(downloadedInstallerPath);
+    if (!res.success) {
+      toast.error(res.error || 'Could not launch downloaded installer.');
+    }
   };
 
   // Handle Admin Password Change
